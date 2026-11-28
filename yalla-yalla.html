@@ -591,14 +591,24 @@ body{
       <button class="iconbtn" onclick="goHome()">←</button>
       <h2>Wortschatz</h2>
     </div>
-    <p class="page-intro">Wörter aus dem Unterricht, nach Wochen sortiert.</p>
+    <p class="page-intro">„Alle Vokabeln" wiederholt klug: Wörter, die noch nicht sitzen, kommen öfter dran.</p>
     <div class="grid" id="gridVocabCats"></div>
+  </section>
+
+  <!-- ===================== WORTSCHATZ: VOKABELTEST-ÜBERSICHT ===================== -->
+  <section id="pageVocabTests" class="screen">
+    <div class="page-head">
+      <button class="iconbtn" onclick="goVocab()">←</button>
+      <h2>Vokabeltest</h2>
+    </div>
+    <p class="page-intro">Die Wörter der einzelnen Vokabeltests.</p>
+    <div class="grid" id="gridVocabTestCats"></div>
   </section>
 
   <!-- ===================== WORTSCHATZ: LERNKARTEN ===================== -->
   <section id="vocabBrowse" class="screen">
     <div class="sess-top">
-      <button class="iconbtn close" onclick="goVocab()">✕</button>
+      <button class="iconbtn close" onclick="goVocabBack()">✕</button>
       <div class="sbar"><i id="vbBar" style="width:0%"></i></div>
     </div>
     <div class="flash-wrap">
@@ -614,6 +624,7 @@ body{
             <button class="soundbtn fc-sound" onclick="event.stopPropagation(); speakLetter(vBrowseWords[vBrowseIdx])" title="Aussprechen">🔊</button>
             <div class="ar" id="vbBackAr"></div>
             <div class="de" id="vbBackDe"></div>
+            <div class="meta" id="vbBackMeta"></div>
           </div>
         </div>
       </div>
@@ -628,7 +639,7 @@ body{
   <!-- ===================== WORTSCHATZ: ÜBEN ===================== -->
   <section id="vocabQuiz" class="screen">
     <div class="sess-top">
-      <button class="iconbtn close" onclick="goVocab()">✕</button>
+      <button class="iconbtn close" onclick="goVocabBack()">✕</button>
       <div class="sbar"><i id="vqBar" style="width:0%"></i></div>
       <div class="combo" id="vqCombo"></div>
     </div>
@@ -837,10 +848,15 @@ function segmentWord(word){
   return segs;
 }
 
-/* ---- Wortschatz: Kategorien mit je einer Wortliste. Neue Woche ergänzen,
-   indem du hier unten ein weiteres { id, title, color, words:[...] } hinzufügst. ---- */
+/* ---- Wortschatz: Kategorien mit je einer Wortliste. Neuen Vokabeltest
+   ergänzen, indem du hier unten ein weiteres { id, title, color, words:[...] }
+   hinzufügst. Pro Wort optional:
+     type:'plural'  — taucht dann automatisch unter "Plurale" auf
+     type:'verb'    — taucht dann automatisch unter "Verben" auf
+     of:'...'       — bei Pluralen: das zugehörige Singular (nur für die Anzeige)
+   Ohne "type" zählt ein Wort als normales Wort (Nomen/Adjektiv/Pronomen/...). ---- */
 const VOCAB_CATEGORIES = [
-  { id:'woche23', title:'Woche 2+3', color:'c-coral', words:[
+  { id:'test1', title:'Vokabeltest 1', color:'c-coral', words:[
     {ar:'طَاوِلَةٌ', de:'Tisch'},
     {ar:'بَابٌ', de:'Tür'},
     {ar:'خِزَانَةٌ', de:'Schrank'},
@@ -864,9 +880,45 @@ const VOCAB_CATEGORIES = [
     {ar:'هُوَ', de:'er'},
     {ar:'هِيَ', de:'sie'},
   ]},
+  { id:'test2', title:'Vokabeltest 2', color:'c-teal', words:[
+    {ar:'مَدِينَةٌ', de:'Stadt'},
+    {ar:'مُدُنٌ', de:'Städte', type:'plural', of:'مَدِينَةٌ'},
+    {ar:'أَيْضًا', de:'auch'},
+    {ar:'سَكَنَ', de:'wohnen', type:'verb'},
+    {ar:'عَاصِمَةٌ', de:'Hauptstadt'},
+    {ar:'كَبِيرٌ', de:'groß'},
+    {ar:'صَغِيرٌ', de:'klein'},
+    {ar:'جَمِيلٌ', de:'schön'},
+    {ar:'نَظِيفٌ', de:'sauber'},
+    {ar:'مُعَلِّمٌ', de:'Lehrer'},
+    {ar:'أَنَا', de:'ich'},
+    {ar:'نَحْنُ', de:'wir'},
+    {ar:'أَنْتَ', de:'du (männlich)'},
+    {ar:'أَنْتِ', de:'du (weiblich)'},
+    {ar:'أَنْتُمَا', de:'ihr beide'},
+    {ar:'أَنْتُمْ', de:'ihr (männlich/gemischt)'},
+    {ar:'أَنْتُنَّ', de:'ihr (weiblich)'},
+    {ar:'هُوَ', de:'er'},
+    {ar:'هِيَ', de:'sie'},
+    {ar:'هُمَا', de:'sie beide'},
+    {ar:'هُمْ', de:'sie (männlich/gemischt)'},
+    {ar:'هُنَّ', de:'sie (weiblich)'},
+  ]},
 ];
 function vocabWords(catId){ const c=VOCAB_CATEGORIES.find(x=>x.id===catId); return c?c.words:[]; }
-function allVocabWords(){ return VOCAB_CATEGORIES.flatMap(c=>c.words); }
+/* Alle Wörter aus allen Vokabeltests zusammen, doppelte (z.B. "معلم" in
+   mehreren Tests) nur einmal — Fortschritt wird pro Wort geführt. */
+function allVocabWordsDeduped(){
+  const seen = new Map();
+  VOCAB_CATEGORIES.flatMap(c=>c.words).forEach(w=>{ if(!seen.has(w.ar)) seen.set(w.ar, w); });
+  return Array.from(seen.values());
+}
+function vocabWordsForTile(catId){
+  if(catId==='all')    return allVocabWordsDeduped();
+  if(catId==='plural') return allVocabWordsDeduped().filter(w=>w.type==='plural');
+  if(catId==='verb')   return allVocabWordsDeduped().filter(w=>w.type==='verb');
+  return vocabWords(catId);
+}
 
 /* ---- Startseiten-Kacheln: hier neue Themen ergänzen, sobald sie fertig sind ---- */
 const TOPIC_TILES = [
@@ -1314,9 +1366,69 @@ function finishWords(){
    automatisch als neue Kategorie-Kachel hier auf.
    ============================================================ */
 function openVocab(){ goVocab(); }
-function goVocab(){ renderVocabCats(); show('pageVocab'); }
-function renderVocabCats(){
+function goVocab(){ renderVocabTop(); show('pageVocab'); }
+function goVocabTests(){ renderVocabTestCats(); show('pageVocabTests'); }
+function goVocabBack(){ vocabBackTo==='tests' ? goVocabTests() : goVocab(); }
+
+/* ---- Leitner-Box je Wort: 1 (gerade falsch/noch neu) bis 5 (sitzt gut).
+   Steuert nur, wie oft ein Wort bei "Alle Vokabeln" drankommt. ---- */
+function vocabBoxOf(ar){ return (state.vocabBox && state.vocabBox[ar]) || 1; }
+function vocabBoxUpdate(ar, correct){
+  state.vocabBox = state.vocabBox || {};
+  const cur = vocabBoxOf(ar);
+  state.vocabBox[ar] = correct ? Math.min(cur+1, 5) : 1;
+  saveState();
+}
+/* Gewichtete Auswahl ohne Wiederholung: niedrige Box = höheres Gewicht. */
+function pickWeighted(words, n){
+  const weighted = [];
+  words.forEach(w=>{ const weight = 6 - vocabBoxOf(w.ar); for(let i=0;i<weight;i++) weighted.push(w); });
+  const shuffled = shuffle(weighted);
+  const seen = new Set(), picked = [];
+  for(const w of shuffled){
+    if(seen.has(w.ar)) continue;
+    seen.add(w.ar); picked.push(w);
+    if(picked.length>=n) break;
+  }
+  return picked;
+}
+
+function renderVocabTop(){
+  const all = allVocabWordsDeduped();
+  const plurals = all.filter(w=>w.type==='plural');
+  const verbs = all.filter(w=>w.type==='verb');
   const host = document.getElementById('gridVocabCats');
+  host.innerHTML = `
+    <div class="cat c-violet">
+      <div class="head"><h3>Alle Vokabeln</h3><div class="cat-wordcount">${all.length} Wörter · kluge Wiederholung</div></div>
+      <div class="body"><div class="btns">
+        <button onclick="startVocabBrowse('all')">📇 Lernen</button>
+        <button class="pr" onclick="startVocabQuiz('all')">🔁 Wiederholen</button>
+      </div></div>
+    </div>
+    <div class="cat c-gold">
+      <div class="head"><h3>Plurale</h3><div class="cat-wordcount">${plurals.length} Wörter</div></div>
+      <div class="body"><div class="btns">
+        <button ${plurals.length?'':'disabled'} onclick="startVocabBrowse('plural')">📇 Lernen</button>
+        <button class="pr" ${plurals.length?'':'disabled'} onclick="startVocabQuiz('plural')">🧠 Üben</button>
+      </div></div>
+    </div>
+    <div class="cat c-emerald">
+      <div class="head"><h3>Verben</h3><div class="cat-wordcount">${verbs.length} Wörter</div></div>
+      <div class="body"><div class="btns">
+        <button ${verbs.length?'':'disabled'} onclick="startVocabBrowse('verb')">📇 Lernen</button>
+        <button class="pr" ${verbs.length?'':'disabled'} onclick="startVocabQuiz('verb')">🧠 Üben</button>
+      </div></div>
+    </div>
+    <div class="cat c-coral">
+      <div class="head"><h3>Vokabeltest</h3><div class="cat-wordcount">${VOCAB_CATEGORIES.length} Tests</div></div>
+      <div class="body"><div class="btns">
+        <button class="pr" style="flex:1 1 100%;" onclick="goVocabTests()">📂 Öffnen</button>
+      </div></div>
+    </div>`;
+}
+function renderVocabTestCats(){
+  const host = document.getElementById('gridVocabTestCats');
   host.innerHTML = VOCAB_CATEGORIES.map(c=>`
     <div class="cat ${c.color}">
       <div class="head">
@@ -1332,9 +1444,14 @@ function renderVocabCats(){
     </div>`).join('');
 }
 
-let vBrowseWords=[], vBrowseIdx=0;
+const VOCAB_VIRTUAL_TITLES = {all:'Alle Vokabeln', plural:'Plurale', verb:'Verben'};
+function vocabCatIsVirtual(catId){ return catId==='all' || catId==='plural' || catId==='verb'; }
+
+let vBrowseWords=[], vBrowseIdx=0, vocabBackTo='top';
 function startVocabBrowse(catId){
-  vBrowseWords = vocabWords(catId);
+  vocabBackTo = vocabCatIsVirtual(catId) ? 'top' : 'tests';
+  vBrowseWords = vocabWordsForTile(catId);
+  if(catId==='all') vBrowseWords = vBrowseWords.slice().sort((a,b)=>vocabBoxOf(a.ar)-vocabBoxOf(b.ar));
   vBrowseIdx = 0;
   renderVocabBrowseCard();
   show('vocabBrowse');
@@ -1344,6 +1461,7 @@ function renderVocabBrowseCard(){
   document.getElementById('vbFront').textContent = w.ar;
   document.getElementById('vbBackAr').textContent = w.ar;
   document.getElementById('vbBackDe').textContent = w.de;
+  document.getElementById('vbBackMeta').textContent = w.of ? ('Plural von '+w.of) : '';
   document.getElementById('vbCount').textContent = (vBrowseIdx+1)+' / '+vBrowseWords.length;
   document.getElementById('vbBar').style.width = (((vBrowseIdx+1)/vBrowseWords.length)*100)+'%';
   document.getElementById('vbCard').classList.remove('flipped');
@@ -1357,10 +1475,11 @@ function vocabBrowseStep(d){
 let vQuizQ=[], vQuizIdx=0, vQuizCorrect=0, vQuizCombo=0, vQuizXP=0, vQuizCat=null;
 function startVocabQuiz(catId){
   vQuizCat = catId;
-  const words = vocabWords(catId);
-  const pool = shuffle([...words, ...words]);
-  const all = allVocabWords();
-  vQuizQ = pool.map(w=>{
+  vocabBackTo = vocabCatIsVirtual(catId) ? 'top' : 'tests';
+  const words = vocabWordsForTile(catId);
+  const all = allVocabWordsDeduped();
+  const selected = (catId==='all') ? pickWeighted(words, Math.min(20, words.length)) : shuffle([...words, ...words]);
+  vQuizQ = selected.map(w=>{
     const others = shuffle(all.filter(x=>x.de!==w.de)).slice(0,3);
     return { word:w, options: shuffle([w, ...others]) };
   });
@@ -1386,6 +1505,7 @@ function answerVocabQuiz(i){
   if(!ok){ opts.forEach((o,idx)=>{ if(q.options[idx].de===q.word.de) o.classList.add('correct'); }); }
   beep(ok);
   if(ok){ vQuizCorrect++; vQuizCombo++; vQuizXP += XP.correct; } else { vQuizCombo=0; }
+  vocabBoxUpdate(q.word.ar, ok);
   showFeedback(ok, ok? '' : q.word.de, ()=>{
     vQuizIdx++;
     if(vQuizIdx>=vQuizQ.length) finishVocabQuiz(); else renderVocabQuiz();
@@ -1395,7 +1515,7 @@ function finishVocabQuiz(){
   const pct = Math.round((vQuizCorrect/vQuizQ.length)*100);
   addXP(vQuizXP);
   bumpStreak(); saveState(); checkBadges(); refreshTopbarStats();
-  const catTitle = (VOCAB_CATEGORIES.find(c=>c.id===vQuizCat)||{}).title||'';
+  const catTitle = VOCAB_VIRTUAL_TITLES[vQuizCat] || (VOCAB_CATEGORIES.find(c=>c.id===vQuizCat)||{}).title || '';
   document.getElementById('rTrophy').textContent = pct>=70 ? '🏆' : '💪';
   document.getElementById('rTitle').textContent = pct>=70 ? 'Super gemacht!' : 'Guter Versuch!';
   document.getElementById('rSubtitle').textContent = 'Wortschatz „'+catTitle+'"';
@@ -1481,7 +1601,7 @@ function resultAgain(){
   else startListen(listenGroup);
 }
 function resultOverview(){
-  if(resultMode==='vocab') goVocab();
+  if(resultMode==='vocab') goVocabBack();
   else if(resultMode==='geo') goGeo();
   else goLetters();
 }
